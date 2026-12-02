@@ -28,6 +28,7 @@ from truenas_reconcile import (  # noqa: E402
     strip_marker,
 )
 from scan_compose_secrets import scan as scan_compose_secrets  # noqa: E402
+from local_only_apps import local_only_apps  # noqa: E402
 
 import yaml
 
@@ -66,7 +67,9 @@ def main() -> int:
     catalog_skipped: list[str] = []
     already_managed: list[str] = []
     already_in_repo: list[str] = []
+    local_only_skipped: list[str] = []
     no_compose: list[str] = []
+    local_only = local_only_apps()
 
     try:
         with TruenasClient(
@@ -78,6 +81,9 @@ def main() -> int:
             for app in client.app_query():
                 name = app.get("name") or app.get("id")
                 if not name:
+                    continue
+                if name in local_only:
+                    local_only_skipped.append(name)
                     continue
                 if not app.get("custom_app"):
                     catalog_skipped.append(name)
@@ -100,6 +106,7 @@ def main() -> int:
             print(f"= already-managed:  {already_managed}")
             print(f"= already-in-repo:  {already_in_repo}  (run truenas_sync.yml -e mode=apply to adopt these)")
             print(f"! catalog-skipped:  {catalog_skipped}  (manage these in the TrueNAS UI)")
+            print(f"! local-only:       {len(local_only_skipped)} app(s)  (managed outside this repo)")
             if no_compose:
                 print(f"! no-compose-found: {no_compose}")
 
