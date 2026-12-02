@@ -34,6 +34,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 from truenas_client import TruenasClient, TruenasError  # noqa: E402
 from dotenv import parse as parse_dotenv, substitute as substitute_env  # noqa: E402
+from local_only_apps import local_only_apps  # noqa: E402
 
 
 EXT_KEY = "x-homelab"
@@ -152,6 +153,7 @@ def load_desired(apps_dir: Path, vault_password_file: Path | None = None) -> lis
     out: list[DesiredApp] = []
     if not apps_dir.is_dir():
         return out
+    local_only = local_only_apps()
     for app_dir in sorted(p for p in apps_dir.iterdir() if p.is_dir()):
         app_yml = app_dir / "app.yml"
         compose_yml = app_dir / "compose.yml"
@@ -161,6 +163,8 @@ def load_desired(apps_dir: Path, vault_password_file: Path | None = None) -> lis
         if meta.get("enabled", True) is False:
             continue
         name = meta.get("name", app_dir.name)
+        if name in local_only:
+            continue
         compose = compose_yml.read_text()
         env = _read_env_for_app(app_dir, vault_password_file)
         if env:
