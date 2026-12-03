@@ -3,15 +3,21 @@ networks:
   proxy:
     external: true
     name: proxy
-  termix-internal:
-    driver: bridge
 
 services:
   termix:
-    image: ghcr.io/lukegus/termix:release-2.9.2
+    # Termix switched to calendar versioning (26.x) and moved the image from
+    # ghcr.io/lukegus/termix. Pin the standard plugin set.
+    image: ghcr.io/termix-ssh/termix:26.12.0
     container_name: termix
     restart: unless-stopped
     user: "1000:1000"
+    healthcheck:
+      test: ["CMD", "termix-health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
     environment:
       PORT: "8080"
       TZ: America/Toronto
@@ -19,11 +25,8 @@ services:
       ENABLE_TELEMETRY: "false"
     volumes:
       - /mnt/redsea/apps/termix/data:/app/data
-    depends_on:
-      - guacd
     networks:
       - proxy
-      - termix-internal
     labels:
       - traefik.enable=true
       - traefik.docker.network=proxy
@@ -38,9 +41,3 @@ services:
       - homepage.href=https://termix.bajaber.ca
       - homepage.description=SSH terminal
 
-  guacd:
-    image: guacamole/guacd:1.6.0
-    container_name: termix-guacd
-    restart: unless-stopped
-    networks:
-      - termix-internal
