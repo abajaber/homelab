@@ -42,6 +42,11 @@
       "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-ls(?<build>\\d+)$"
     },
     {
+      "description": "Paperless-ngx does not support Gotenberg 9 yet: Office and email conversion fails with HTTP 400 (paperless-ngx issue 14839). Remove this rule when it does.",
+      "matchPackageNames": ["gotenberg/gotenberg"],
+      "allowedVersions": "<9"
+    },
+    {
       "matchPackageNames": ["netbirdio/netbird"],
       "dependencyDashboardApproval": true
     },
