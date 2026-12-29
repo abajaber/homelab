@@ -165,7 +165,7 @@ See `servers/truenas/apps/arr/README.md` and `servers/truenas/apps/recyclarr/REA
 
 paperless-gpt also fills the **Recipient** custom field (select: Abdulrahman, Hamza, Maryam, Talia, Household, Other) with the addressee, or the holder for ID documents. Option ids equal their labels because the model sometimes answers with the label. Its settings live in `/app/config/settings.json`, now bind-mounted (`gpt-config`) so they survive recreates.
 
-The workflow, trigger tags, Recipient field, paperless-gpt settings and prompts (`gpt-prompts/*.tmpl`), and paperless-ai's one-time setup are app state, reconciled by `python scripts/paperless_ai_sync.py [--apply]` after loading the paperless vault `.env`. Traps: `qwen3.5` thinks by default and `OLLAMA_THINK` covers metadata only, so the OCR prompt's first line is `/no_think` (without it the page fills the context with thinking and returns empty text). Keep models under ~3.5 GB; the GPU is 6 GB and shared with Frigate. `/api/generate-suggestions` needs full document objects from `/api/documents/<id>`; bare ids give empty-content garbage.
+The workflow, trigger tags, Recipient field, and paperless-gpt settings and prompts (`gpt-prompts/*.tmpl`) are app state, reconciled by `python scripts/paperless_ai_sync.py [--apply]` after loading the paperless vault `.env`. Traps: `qwen3.5` thinks by default and `OLLAMA_THINK` covers metadata only, so the OCR prompt's first line is `/no_think` (without it the page fills the context with thinking and returns empty text). Keep models under ~3.5 GB; the GPU is 6 GB and shared with Frigate. `/api/generate-suggestions` needs full document objects from `/api/documents/<id>`; bare ids give empty-content garbage.
 
 ### Fleet dashboard — Homepage + `homepage.*` labels (TrueNAS)
 

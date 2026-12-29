@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Reconcile the paperless AI pipeline state that compose.yml can't hold.
 
-The compose body defines the containers. Three more pieces live in app state
-and would otherwise be click-ops:
+The compose body defines the containers, and it configures paperless-ai
+entirely. Two more pieces live in app state and would otherwise be click-ops:
 
 1. Paperless-ngx: the paperless-gpt trigger tags, the "AI pipeline"
    workflow that puts them on every new document, and the "Recipient"
@@ -11,12 +11,9 @@ and would otherwise be click-ops:
    servers/truenas/apps/paperless-ngx/gpt-prompts/, posted to its
    /api/prompts endpoint, which validates and hot-reloads each one, and the
    settings that make auto-processing fill the Recipient field.
-3. paperless-ai: its first-run setup, which writes /app/data/.env and creates
-   the login user. Compose env overrides every value that file holds, so this
-   runs once and never again.
 
-paperless-gpt and paperless-ai have no public API route (Authentik gates both),
-so those calls run inside the cluster through scripts/ot.py.
+paperless-gpt has no public API route (Authentik gates it), so those calls run
+inside the cluster through scripts/ot.py.
 
 Idempotent. Plan by default:
 
@@ -55,8 +52,6 @@ OT = REPO / "scripts" / "ot.py"
 PAPERLESS_HOST = "paperless.bajaber.ca"
 TRAEFIK_IP = "192.168.1.138"
 GPT_URL = "http://paperless-gpt:8080"
-AI_URL = "http://paperless-ai:3000"
-AI_ENV_PATH = "/mnt/apps/paperless-ngx/ai-data/.env"
 
 # Matching "none" keeps paperless' own auto-matcher from ever assigning these;
 # only the workflow and paperless-gpt may.
@@ -78,9 +73,6 @@ MATCH_NONE = 0
 # sometimes answers with the label instead, which would otherwise be rejected.
 RECIPIENT_FIELD = "Recipient"
 RECIPIENT_OPTIONS = ["Abdulrahman", "Hamza", "Maryam", "Talia", "Household", "Other"]
-
-AI_USERNAME = "abajaber"
-AI_MODEL = "qwen3:4b-instruct-2507-q4_K_M"
 
 
 def pin_dns() -> None:
@@ -263,36 +255,6 @@ def sync_prompts(apply: bool) -> int:
     return changes
 
 
-def sync_ai_setup(token: str, apply: bool) -> int:
-    res = subprocess.run([str(OT), "cat", AI_ENV_PATH], capture_output=True, text=True)
-    if "PAPERLESS_API_URL=" in res.stdout:
-        return 0
-    print(f"+ paperless-ai first-run setup (user {AI_USERNAME}, model {AI_MODEL})")
-    if not apply:
-        return 1
-    password = os.environ.get("PAPERLESS_AI_PASSWORD")
-    if not password:
-        sys.exit("PAPERLESS_AI_PASSWORD not set; load the paperless-ngx vault .env first")
-    # Everything but the URL, token, and login is overridden by compose env, so
-    # these are only here to pass the setup form's validation.
-    res = in_cluster("POST", f"{AI_URL}/setup", {
-        "paperlessUrl": "http://paperless:8000",
-        "paperlessToken": token,
-        "paperlessUsername": AI_USERNAME,
-        "aiProvider": "ollama",
-        "ollamaUrl": "http://ollama:11434",
-        "ollamaModel": AI_MODEL,
-        "username": AI_USERNAME,
-        "password": password,
-        "useExistingData": "yes",
-        "activateTagging": True,
-    }, timeout=120)
-    if not (isinstance(res, dict) and res.get("success")):
-        raise RuntimeError(f"paperless-ai setup: {res}")
-    print("  paperless-ai saved its config and is restarting")
-    return 1
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--apply", action="store_true", help="write changes (default: plan only)")
@@ -310,7 +272,6 @@ def main() -> int:
     total += changes
     total += sync_gpt_settings(field_id, args.apply)
     total += sync_prompts(args.apply)
-    total += sync_ai_setup(token, args.apply)
 
     print(f"\n{total} change(s) {'applied' if args.apply else 'planned'}")
     if total and not args.apply:

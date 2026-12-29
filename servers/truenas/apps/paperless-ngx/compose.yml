@@ -15,8 +15,8 @@
 #      title, correspondent, document type, and created date.
 #   3) paperless-ai picks up documents tagged paperless-gpt-ocr-complete and
 #      adds topic tags. It also serves RAG chat over the archive.
-# The workflow, trigger tags, paperless-gpt prompts, and paperless-ai's first-run
-# setup live outside this compose; scripts/paperless_ai_sync.py reconciles them.
+# The workflow, trigger tags, and paperless-gpt prompts live outside this
+# compose; scripts/paperless_ai_sync.py reconciles them.
 #
 # SSO chain is the same `authentik@docker` middleware sonarr/radarr/qbit use,
 # defined in servers/truenas/apps/authentik/compose.yml:73-75. paperless
@@ -185,32 +185,45 @@ services:
   # paperless UI (Settings -> API Tokens) and `ansible-vault edit` the .env
   # before applying.
   paperless-ai:
-    image: clusterzx/paperless-ai:3.0.9
+    image: clusterzx/paperless-ai:4.12.0
     container_name: paperless-ai
     restart: unless-stopped
     depends_on:
       paperless:
         condition: service_started
     environment:
-      - TZ=America/toronto
+      - TZ=America/Toronto
       - PAPERLESS_API_URL=http://paperless:8000/api
       - PAPERLESS_URL=http://paperless:8000
       - PAPERLESS_API_TOKEN=${PAPERLESS_API_TOKEN}
       - PAPERLESS_USERNAME=abajaber
+      - PAPERLESS_PUBLIC_URL=https://paperless.bajaber.ca
+      # First administrator, created only while no account exists. Without it, a
+      # new install waits for the setup wizard and a code from the log.
+      - PAPERLESS_AI_ADMIN_USERNAME=abajaber
+      - PAPERLESS_AI_ADMIN_PASSWORD=${PAPERLESS_AI_PASSWORD}
+      - PAPERLESS_AI_ARCHIVE=paperless
+      - TRUST_PROXY=1
       - AI_PROVIDER=ollama
       - OLLAMA_API_URL=http://ollama:11434
       # Same text model as paperless-gpt, so the two share one loaded copy.
       - OLLAMA_MODEL=qwen3:4b-instruct-2507-q4_K_M
+      # Same context as paperless-gpt (OLLAMA_CONTEXT_LENGTH). A different size
+      # makes Ollama reload the shared model on every switch.
+      - OLLAMA_CONTEXT_SIZE=10240
       - SCAN_INTERVAL=*/30 * * * *
-      # These override what the first-run setup wrote to /app/data/.env, since
-      # dotenv never replaces a variable the container already has.
+      # Environment variables override the settings stored in /app/data, and the
+      # web UI shows them as locked.
       # paperless-gpt owns title, correspondent, type, and date; paperless-ai
       # only adds tags, so the two never overwrite each other.
       - ACTIVATE_TAGGING=yes
       - ACTIVATE_TITLE=no
       - ACTIVATE_CORRESPONDENTS=no
       - ACTIVATE_DOCUMENT_TYPE=no
+      - ACTIVATE_DOCUMENT_DATE=no
       - ACTIVATE_CUSTOM_FIELDS=no
+      # paperless-gpt owns OCR too.
+      - OCR_ENABLED=no
       # Wait for paperless-gpt's vision OCR, so tagging reads the clean text.
       - PROCESS_PREDEFINED_DOCUMENTS=yes
       - TAGS=paperless-gpt-ocr-complete
