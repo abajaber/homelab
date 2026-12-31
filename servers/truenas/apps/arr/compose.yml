@@ -131,7 +131,7 @@ services:
       - traefik.http.routers.radarr-api.priority=20
 
   bazarr:
-    image: linuxserver/bazarr:1.6.2
+    image: linuxserver/bazarr:1.6.3
     container_name: bazarr
     restart: unless-stopped
     environment:
